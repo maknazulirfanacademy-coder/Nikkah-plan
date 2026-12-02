@@ -36,3 +36,19 @@ The Digital invitation page includes a personalised ADEOLA27 invitation with the
 - The Programme navigation item is labelled Schedule.
 - The dashboard includes an Open wedding schedule button, and the schedule page is grouped by all three event days with working edit/add controls.
 - Keep the `photos` folder beside `index.html`.
+
+
+## Installable app (PWA)
+ADEOLA27 now includes a web app manifest, branded 192px/512px burgundy-and-champagne app icons, service worker offline caching, an install button, and the couple photograph as the in-app profile picture.
+
+### Hosting and installation
+1. Deploy the entire `ADEOLA27_Updated` folder to an HTTPS host (for example, Vercel). Keep `index.html`, `manifest.webmanifest`, `sw.js`, `favicon.png`, `icons/`, and `photos/` together.
+2. Open the deployed HTTPS website in Chrome on Android.
+3. Tap **Install app** in the app header, or use Chrome menu (⋮) → **Install app** / **Add to Home screen**.
+4. ADEOLA27 will appear on the device home screen with its custom A27 icon and open in standalone app mode.
+
+The profile picture shown in the app is the first couple photograph supplied for ADEOLA27. The app icon is a separate custom A27 monogram.
+
+
+## Custom app icon
+The supplied couple photograph is now used for the ADEOLA27 Android/PWA app icon, browser favicon, and Apple touch icon (through the manifest-linked 192px icon). The PWA cache version was incremented so a redeployment refreshes the icon.

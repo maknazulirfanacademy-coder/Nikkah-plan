@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "ADEOLA27 Wedding Planner",
+  "short_name": "ADEOLA27",
+  "description": "Private wedding planning space for Shittu Quadri Adeshina and Ibrahim Olamide Raimo, 27\u201329 August 2027.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#fbf6ed",
+  "theme_color": "#642638",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
