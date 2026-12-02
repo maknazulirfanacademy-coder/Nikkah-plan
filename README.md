@@ -28,3 +28,11 @@ Five user-provided photographs are included in `photos/` and displayed on the da
 
 ## Digital customised invitation
 The Digital invitation page includes a personalised ADEOLA27 invitation with the couple's photograph, names, dates, three-day event programme, Islamic blessing, and print/save-as-PDF and share actions. Venue and detailed timings are marked to be announced because they have not yet been supplied.
+
+
+## Mobile display and schedule update
+- The dashboard couple portrait now preserves the full image so both faces remain visible on mobile.
+- Gallery and invitation crops are top-focused to keep faces in frame.
+- The Programme navigation item is labelled Schedule.
+- The dashboard includes an Open wedding schedule button, and the schedule page is grouped by all three event days with working edit/add controls.
+- Keep the `photos` folder beside `index.html`.
