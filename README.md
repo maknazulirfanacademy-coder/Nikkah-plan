@@ -52,3 +52,7 @@ The profile picture shown in the app is the first couple photograph supplied for
 
 ## Custom app icon
 The supplied couple photograph is now used for the ADEOLA27 Android/PWA app icon, browser favicon, and Apple touch icon (through the manifest-linked 192px icon). The PWA cache version was incremented so a redeployment refreshes the icon.
+
+
+## Circular ADEOLA27 app icon
+The supplied ADEOLA27 wedding-journey artwork is used as the launcher icon, clipped into a circular frame with a champagne-gold rim. Updated 192px, 512px, favicon and Apple touch icon assets are included.
