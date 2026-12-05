@@ -3,16 +3,18 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function admin() {
-      return signedIn() && request.auth.token.email_verified == true && request.auth.token.email in [
-        'quadrishittu40@gmail.com',
-        'ibrahimolamideraimo@gmail.com'
-      ];
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'quadrishittu40@gmail.com',
+          'ibrahimolamideraimo@gmail.com'
+        ];
     }
+    function ownInvitee(uid) { return signedIn() && request.auth.uid == uid; }
     function approvedInvitee() {
       return signedIn()
-        && exists(/databases/$(database)/documents/adeola27/invitees/$(request.auth.uid))
-        && get(/databases/$(database)/documents/adeola27/invitees/$(request.auth.uid)).data.status == 'approved'
-        && request.auth.token.email_verified == true;
+        && exists(/databases/$(database)/documents/adeola27/invitees/records/$(request.auth.uid))
+        && get(/databases/$(database)/documents/adeola27/invitees/records/$(request.auth.uid)).data.status == 'approved';
     }
 
     match /adeola27/privatePlanner {
@@ -22,20 +24,20 @@ service cloud.firestore {
       allow read: if admin() || approvedInvitee();
       allow write: if admin();
     }
-    match /adeola27/invitees/{uid} {
-      // A new user can create only their own pending request. They cannot approve themselves.
-      allow create: if signedIn() && request.auth.uid == uid
+    match /adeola27/invitees/records/{uid} {
+      allow create: if ownInvitee(uid)
         && request.resource.data.keys().hasOnly(['uid','name','email','status','createdAt'])
         && request.resource.data.uid == uid
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.status == 'pending'
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 2;
-      allow read: if admin() || (signedIn() && request.auth.uid == uid);
-      allow update, delete: if admin();
+      allow read: if admin() || ownInvitee(uid);
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])
+        && request.resource.data.status in ['approved','rejected'];
+      allow delete: if admin();
     }
-    match /adeola27/{documentId} {
-      allow read, write: if false;
-    }
+    match /{document=**} { allow read, write: if false; }
   }
 }

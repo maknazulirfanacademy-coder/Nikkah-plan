@@ -1,5 +1,3 @@
-// Firebase Web App configuration for ADEOLA27.
-// This is client-side configuration; never put Admin SDK credentials here.
 export const firebaseConfig = {
   apiKey: "AIzaSyCz8EgrY94tgG9iFXKghtxNZ7EVQOAUhns",
   authDomain: "adeola27-2e6e1.firebaseapp.com",

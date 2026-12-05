@@ -1,43 +1,30 @@
-# ADEOLA27 Firebase setup — simplified administrator access
+# ADEOLA27 — Invitee self-registration and approval (no Cloud Functions)
 
-## Already configured in this package
-- Firebase Web App configuration is in `firebase-config.js`.
-- `firebase-auth.js` signs in using Firebase Email/Password Authentication.
-- The two administrator email addresses are explicitly allowlisted in the app and Firestore rules:
-  - quadrishittu40@gmail.com
-  - ibrahimolamideraimo@gmail.com
-- Administrator access no longer depends on custom admin claims or the `set-admin-claims.js` script.
-- Private planner data is readable/writable only by those two authenticated email accounts.
-- Invitees retain separate access to the public programme using an `invitee` role claim.
+## What changed
+- Invitees can submit their own name, email and password from the login screen.
+- New requests are stored at `adeola27/invitees/records/{uid}` with `status: pending`.
+- Administrators can review requests in **Invitee accounts**, then approve or reject them.
+- Only approved invitees can sign in and read the public wedding programme.
+- Invitee accounts are created with Firebase Email/Password Authentication. No Cloud Functions or Admin SDK are used.
+- Personalised invitation cards remain available to administrators for approved invitees.
 
-## Required one-time Firebase Console step
-1. Open Firebase Console for project `adeola27-2e6e1`.
-2. Open Firestore Database → Rules.
-3. Replace the rules with the complete contents of `firestore.rules` from this package.
-4. Tap Publish.
-5. In Authentication → Settings → Authorized domains, make sure `y-coder.github.io` is listed. Add it if missing.
+## Firebase setup
+1. In Firebase Console, open Authentication → Sign-in method and enable **Email/Password**.
+2. Open Authentication → Settings → Authorized domains and ensure `y-coder.github.io` is listed.
+3. Open Firestore Database → Rules.
+4. Replace the rules with the complete contents of `firestore.rules` in this package and tap **Publish**.
+5. Deploy the updated website files to the existing HTTPS host. Include `firebase-config.js`.
 
-## Publish the website
-Deploy the complete contents of this folder to the existing website host, replacing the old files. Keep the `icons/` and `photos/` folders.
+## How it works
+1. Guest taps **Request an invitation account**.
+2. Guest submits full name, email and a password of at least 8 characters.
+3. The app creates the Firebase Authentication account and a pending Firestore request.
+4. An administrator signs in and opens **Invitee accounts**.
+5. The administrator taps **Approve** or **Reject**.
+6. An approved guest can sign in using the email and password they registered.
 
-## Important password note
-This change removes the custom administrator-role setup. It does not bypass Firebase password verification. Each administrator must still sign in with the password belonging to their existing Firebase Authentication account. If a password is unknown, use Firebase Authentication password reset; do not share passwords in chat.
-
-## Invitee self-registration (no Cloud Functions)
-- Guests select **New guest? Create an account**, enter their name, email and password, and register directly with Firebase Email/Password Authentication.
-- The app creates a Firestore membership record with `status: pending` and sends Firebase's email-verification message.
-- The couple signs in and opens **Invitee approvals** in the administrator navigation to approve or reject requests.
-- A guest can access the public programme only after both email verification and administrator approval. Guests cannot change their own approval status.
-- Approved invitees can read only the public programme and their own membership record. They cannot read or edit the private planner.
-
-### Publish the updated Firestore rules
-1. Open Firebase Console → Firestore Database → Rules.
-2. Replace the rules with the complete contents of `firestore.rules` in this package.
-3. Tap **Publish**.
-4. In Authentication → Sign-in method, ensure **Email/Password** is enabled.
-5. In Authentication → Settings → Authorized domains, ensure `y-coder.github.io` is listed.
-
-No Cloud Function, custom role claim, service-account key or paid Functions deployment is required for this workflow. Firebase Authentication still handles account creation and email verification.
-
-## Security
-Never put Firebase Admin SDK service-account credentials in this website folder or public repository. The Firebase Web App configuration is intended for client-side use; Firestore Rules enforce access to the private planner.
+## Important
+- Existing invitee accounts created by the old Cloud Function/custom-claim workflow are not automatically migrated. They need to submit a new registration, or be migrated separately.
+- The two administrator accounts must already exist in Firebase Authentication and must have verified email addresses, because the Firestore rules enforce the email allowlist and `email_verified`.
+- This package does not deploy itself. Replace the corresponding website files and publish the rules in Firebase Console.
+- Do not put service-account credentials in the website.
