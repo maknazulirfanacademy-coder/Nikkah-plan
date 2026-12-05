@@ -17,7 +17,7 @@ A mobile-friendly, local-first wedding planning prototype for Shittu Quadri Ades
 Open `index.html` in a modern browser, or host the folder on a static web host.
 
 ## Important privacy and storage notice
-This prototype stores planning data in the browser's localStorage. It does not yet have secure user accounts, cloud synchronization, or server-side access control. The "private" opening screen is a convenience gate, not a security boundary. Do not publish sensitive guest/contact or financial information in this prototype. Cloud authentication and Firestore sync are included in this configured package. Before relying on cross-device private data, publish the supplied Firestore rules and deploy this updated folder. The private planner is restricted by Firestore Rules to the two named administrator email accounts.
+This prototype stores planning data in the browser's localStorage. It does not yet have secure user accounts, cloud synchronization, or server-side access control. The "private" opening screen is a convenience gate, not a security boundary. Do not publish sensitive guest/contact or financial information in this prototype. Before real couple-only use across devices, connect a backend with authenticated accounts and authorization restricted to the two intended users.
 
 Dates and event names are prefilled. Event times, venues, budgets, guests, vendors and assignments are deliberately left unconfirmed until entered by the couple.
 
@@ -56,7 +56,3 @@ The supplied couple photograph is now used for the ADEOLA27 Android/PWA app icon
 
 ## Circular ADEOLA27 app icon
 The supplied ADEOLA27 wedding-journey artwork is used as the launcher icon, clipped into a circular frame with a champagne-gold rim. Updated 192px, 512px, favicon and Apple touch icon assets are included.
-
-
-## Simplified Firebase administrator access
-The two couple administrator accounts are authorised by their exact Firebase Authentication email addresses in both the client and Firestore Rules. No custom administrator claims or Cloud Function deployment is required for the couple administrator login. Publish `firestore.rules` in Firebase Console before using cloud sync. Invitees remain a separate role.

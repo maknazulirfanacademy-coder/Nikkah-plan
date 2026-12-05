@@ -29,45 +29,45 @@ function stopMonitoring(){
  activeAdmin=false;
 }
 function showMonitorError(e){
- const p=document.getElementById("adminMonitorPanel");
- if(p)p.innerHTML=`<h3>Administrator activity</h3><p style="color:#a34b50">Monitoring error: ${esc(e?.message||"Check Firestore rules and network connection.")}</p><p class="monitor-meta">Authentication remains unchanged.</p>`;
+ const list=document.getElementById("monitorAudit");
+ if(list)list.innerHTML=`<li style="color:#a34b50">Monitoring could not load: ${esc(e?.message||"Check connection and Firestore rules.")}</li>`;
+ console.error("ADEOLA27 monitoring error",e);
 }
 async function writePresence(status){
  const u=auth.currentUser;if(!u||!activeAdmin)return;
  try{await setDoc(doc(db,"adeola27","adminPresence","users",u.uid),{uid:u.uid,email:(u.email||"").toLowerCase(),status,lastSeen:serverTimestamp(),updatedAt:serverTimestamp()},{merge:true});}
- catch(e){console.error("ADEOLA27 presence update failed",e);showMonitorError(e);}
+ catch(e){showMonitorError(e);}
 }
 function formatTime(ts){
- if(!ts)return "No activity recorded yet";
+ if(!ts)return "Time not available";
  const d=typeof ts.toDate==="function"?ts.toDate():new Date(ts);
+ if(Number.isNaN(d.getTime()))return "Time not available";
  return new Intl.DateTimeFormat("en-NG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Lagos"}).format(d);
 }
 function renderPresence(account,p){
  const root=document.getElementById("monitorPeople");if(!root)return;
- const online=!!p&&p.status==="online"&&p.lastSeen&&Date.now()-(typeof p.lastSeen.toDate==="function"?p.lastSeen.toDate().getTime():new Date(p.lastSeen).getTime())<STALE_AFTER_MS;
- const last=p?.lastSeen?formatTime(p.lastSeen):"No activity recorded yet";
+ const lastDate=p?.lastSeen?(typeof p.lastSeen.toDate==="function"?p.lastSeen.toDate():new Date(p.lastSeen)):null;
+ const online=!!p&&p.status==="online"&&lastDate&&!Number.isNaN(lastDate.getTime())&&Date.now()-lastDate.getTime()<STALE_AFTER_MS;
  const idx=ADMIN_ACCOUNTS.findIndex(a=>a.email===account.email);
- const card=`<div class="monitor-person" data-admin-index="${idx}"><strong>${esc(account.name)}</strong><div><span class="monitor-dot ${online?"online":""}"></span>${online?"Online":"Offline"}</div><div class="monitor-meta">${esc(account.email)}<br>Last seen: ${esc(last)}</div></div>`;
- const old=root.querySelector(`[data-admin-index="${idx}"]`);
- if(old)old.outerHTML=card;else root.insertAdjacentHTML("beforeend",card);
+ const card=`<div class="monitor-person" data-admin-index="${idx}"><strong>${esc(account.name)}</strong><div><span class="monitor-dot ${online?"online":""}"></span>${online?"Online":"Offline"}</div><div class="monitor-meta">${esc(account.email)}<br>Last activity: ${esc(formatTime(p?.lastSeen))}</div></div>`;
+ const old=root.querySelector(`[data-admin-index="${idx}"]`);if(old)old.outerHTML=card;else root.insertAdjacentHTML("beforeend",card);
 }
 function handleVisibility(){if(activeAdmin)writePresence(document.visibilityState==="visible"?"online":"offline");}
 function handlePageHide(){if(activeAdmin)writePresence("offline");}
 function startMonitoring(){
  stopMonitoring();const u=auth.currentUser;if(!u)return;activeAdmin=true;
  const panel=document.getElementById("adminMonitorPanel");
- if(panel)panel.innerHTML=`<h3>Administrator activity</h3><div class="monitor-list" id="monitorPeople"></div><h3 style="margin-top:18px">Recent adjustments</h3><ul class="audit-list" id="monitorAudit"><li class="muted">Loading adjustment history…</li></ul>`;
+ if(panel)panel.innerHTML=`<h3>Administrator online status</h3><div class="monitor-list" id="monitorPeople"></div><h3 style="margin-top:20px">Contribution & adjustment history</h3><p class="monitor-meta">Latest 20 changes by either administrator · West Africa Time</p><ul class="audit-list" id="monitorAudit"><li class="muted">Loading contribution history…</li></ul>`;
  writePresence("online");heartbeatTimer=setInterval(()=>{if(document.visibilityState==="visible")writePresence("online");},HEARTBEAT_MS);
  document.addEventListener("visibilitychange",handleVisibility);window.addEventListener("pagehide",handlePageHide);
- // Subscribe to the presence collection so both administrator records appear on both dashboards.
  presenceUnsubscribers.push(onSnapshot(collection(db,"adeola27","adminPresence","users"),snap=>{
   const byEmail=new Map(snap.docs.map(d=>[(d.data().email||"").toLowerCase(),d.data()]));
   ADMIN_ACCOUNTS.forEach(a=>renderPresence(a,byEmail.get(a.email)||null));
  },showMonitorError));
- auditUnsubscribe=onSnapshot(query(collection(db,"adeola27","adjustmentLog","entries"),orderBy("createdAt","desc"),limit(8)),snap=>{
+ auditUnsubscribe=onSnapshot(query(collection(db,"adeola27","adjustmentLog","entries"),orderBy("createdAt","desc"),limit(20)),snap=>{
   const list=document.getElementById("monitorAudit");if(!list)return;
-  if(snap.empty){list.innerHTML='<li class="muted">No adjustments have been recorded yet.</li>';return;}
-  list.innerHTML=snap.docs.map(d=>{const x=d.data();return `<li><strong>${esc(x.by||"Administrator")}</strong> — ${esc(x.action||"Planner updated")}<div class="monitor-meta">${esc(formatTime(x.createdAt))}</div></li>`;}).join("");
+  if(snap.empty){list.innerHTML='<li class="muted">No contributions have been recorded yet. New planner changes will appear here.</li>';return;}
+  list.innerHTML=snap.docs.map(d=>{const x=d.data();const person=ADMIN_ACCOUNTS.find(a=>a.email===String(x.by||"").toLowerCase());return `<li><strong>${esc(person?.name||x.by||"Administrator")}</strong><br>${esc(x.action||"Planner updated")}<div class="monitor-meta">${esc(x.by||"")} · ${esc(formatTime(x.createdAt))}</div></li>`;}).join("");
  },showMonitorError);
 }
 window.adeolaFirebaseSignIn=async(email,password,expectedRole)=>{
@@ -76,12 +76,12 @@ window.adeolaFirebaseSignIn=async(email,password,expectedRole)=>{
  if(token.claims.role!==expectedRole){await signOut(auth);throw new Error(expectedRole==="admin"?"This is not one of the two authorised administrator accounts.":"This account is not registered as an ADEOLA27 invitee.");}
 };
 window.adeolaSignOut=async()=>{await writePresence("offline");stopMonitoring();await signOut(auth);};
-window.adeolaPersistPrivateData=async d=>{
+window.adeolaPersistPrivateData=async(d,action="Updated wedding planner")=>{
  const u=auth.currentUser;if(!u)throw new Error("Not signed in");
  const t=await u.getIdTokenResult();if(t.claims.role!=="admin")throw new Error("Administrator permission required.");
  await setDoc(doc(db,"adeola27","privatePlanner"),{...d,updatedAt:serverTimestamp(),updatedBy:u.uid},{merge:true});
  await setDoc(doc(db,"adeola27","publicProgramme"),{events:(d.events||[]).map(({day,title,desc,time,venue})=>({day,title,desc,time,venue})),weddingDates:"27–29 August 2027",updatedAt:serverTimestamp()},{merge:true});
- await addDoc(collection(db,"adeola27","adjustmentLog","entries"),{uid:u.uid,by:(u.email||"").toLowerCase(),action:"Wedding planner information saved",createdAt:serverTimestamp()});
+ await addDoc(collection(db,"adeola27","adjustmentLog","entries"),{uid:u.uid,by:(u.email||"").toLowerCase(),action:String(action).slice(0,500),createdAt:serverTimestamp()});
 };
 onAuthStateChanged(auth,async u=>{
  stopMonitoring();
@@ -91,7 +91,7 @@ onAuthStateChanged(auth,async u=>{
   if(role==="admin"){
    const s=await getDoc(doc(db,"adeola27","privatePlanner"));
    if(s.exists())window.adeolaApplyCloudData(s.data());
-   else if(window.adeolaPersistPrivateData)await window.adeolaPersistPrivateData(JSON.parse(localStorage.getItem("adeola27-data-v1")||"{}"));
+   else if(window.adeolaPersistPrivateData)await window.adeolaPersistPrivateData(JSON.parse(localStorage.getItem("adeola27-data-v1")||"{}"),"Initial planner data saved");
    window.adeolaRenderAdmin();startMonitoring();
   }else if(role==="invitee"){
    const s=await getDoc(doc(db,"adeola27","publicProgramme"));window.renderInvitee?.(s.exists()?s.data().events:[]);

@@ -1,9 +1,9 @@
+// Paste the Web App config from Firebase Console → Project settings → Your apps.
 export const firebaseConfig = {
-  apiKey: "AIzaSyCz8EgrY94tgG9iFXKghtxNZ7EVQOAUhns",
-  authDomain: "adeola27-2e6e1.firebaseapp.com",
-  projectId: "adeola27-2e6e1",
-  storageBucket: "adeola27-2e6e1.firebasestorage.app",
-  messagingSenderId: "273781979003",
-  appId: "1:273781979003:web:ac3d58174d55d184942fde",
-  measurementId: "G-880FMVV7LT"
+ apiKey: "PASTE_FIREBASE_API_KEY",
+ authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+ projectId: "YOUR_PROJECT_ID",
+ storageBucket: "YOUR_PROJECT_ID.appspot.com",
+ messagingSenderId: "PASTE_MESSAGING_SENDER_ID",
+ appId: "PASTE_FIREBASE_APP_ID"
 };
