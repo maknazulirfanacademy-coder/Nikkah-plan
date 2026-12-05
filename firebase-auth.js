@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -42,6 +42,13 @@ window.adeolaFirebaseSignIn = async (email, password, expectedRole) => {
 };
 
 window.adeolaSignOut = () => signOut(auth);
+
+window.adeolaSendPasswordReset = async email => {
+  if (!configured) throw new Error("Firebase is not configured in firebase-config.js.");
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  if (!isAdminEmail(normalizedEmail)) throw new Error("Enter one of the two authorised administrator email addresses first.");
+  await sendPasswordResetEmail(auth, normalizedEmail);
+};
 
 window.adeolaPersistPrivateData = async data => {
   const user = auth.currentUser;

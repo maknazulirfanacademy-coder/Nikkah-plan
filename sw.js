@@ -1,4 +1,4 @@
-const CACHE_NAME = 'adeola27-firebase-auth-v2';
+const CACHE_NAME = 'adeola27-firebase-auth-v3';
 const APP_FILES = ['./','./index.html','./firebase-auth.js','./firebase-config.js','./manifest.webmanifest','./favicon.png','./icons/icon-192.png','./icons/icon-512.png','./photos/couple-01.png','./photos/couple-02.jpg','./photos/couple-03.png','./photos/couple-04.png','./photos/couple-05.png'];
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES))); self.skipWaiting(); });
 self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))); self.clients.claim(); });

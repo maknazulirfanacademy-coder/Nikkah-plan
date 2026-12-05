@@ -21,7 +21,7 @@
 Deploy the complete contents of this folder to the existing website host, replacing the old files. Keep the `icons/` and `photos/` folders.
 
 ## Important password note
-This change removes the custom administrator-role setup. It does not bypass Firebase password verification. Each administrator must still sign in with the password belonging to their existing Firebase Authentication account. If a password is unknown, use Firebase Authentication password reset; do not share passwords in chat.
+This change removes the custom administrator-role setup. It does not bypass Firebase password verification. Each administrator must already exist as a user in Firebase Authentication → Users, with the exact email address shown above. The app cannot create an administrator account by changing source code. If Ibrahim’s email is absent from that Users list, add the user in Firebase Console first. If the account exists but its password is unknown, enter the email on the app login screen and tap “Reset administrator password”; Firebase sends a reset link to that inbox. The reset button only works for an existing Firebase Auth account.
 
 ## Invitees
 Invitee accounts still require the `invitee` role claim. This simplified change is specifically for the two couple administrator accounts; it does not make invitee accounts administrators.
