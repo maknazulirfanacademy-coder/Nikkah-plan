@@ -28,3 +28,7 @@
 - The two administrator accounts must already exist in Firebase Authentication and must have verified email addresses, because the Firestore rules enforce the email allowlist and `email_verified`.
 - This package does not deploy itself. Replace the corresponding website files and publish the rules in Firebase Console.
 - Do not put service-account credentials in the website.
+
+
+## Guest invitation downloads
+The invitee portal provides a PNG image download and a one-page A4 PDF print/save option. These are generated in the browser; no extra Firebase rules or Cloud Functions are required. On mobile, choose Save as PDF in the system print dialog for the PDF option.
