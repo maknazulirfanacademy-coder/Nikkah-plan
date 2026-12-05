@@ -5,7 +5,7 @@
 - `firebase-auth.js` signs in using Firebase Email/Password Authentication.
 - The two administrator email addresses are explicitly allowlisted in the app and Firestore rules:
   - quadrishittu40@gmail.com
-  - ibrahimaliolasunkanmi@gmail.com
+  - ibrahimolamideraimo@gmail.com
 - Administrator access no longer depends on custom admin claims or the `set-admin-claims.js` script.
 - Private planner data is readable/writable only by those two authenticated email accounts.
 - Invitees retain separate access to the public programme using an `invitee` role claim.

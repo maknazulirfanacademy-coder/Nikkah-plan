@@ -10,7 +10,7 @@ service cloud.firestore {
     function admin() {
       return signedIn() && request.auth.token.email in [
         'quadrishittu40@gmail.com',
-        'ibrahimaliolasunkanmi@gmail.com'
+        'ibrahimolamideraimo@gmail.com'
       ];
     }
 

@@ -8,7 +8,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const ADMIN_EMAILS = new Set([
   "quadrishittu40@gmail.com",
-  "ibrahimaliolasunkanmi@gmail.com"
+  "ibrahimolamideraimo@gmail.com"
 ]);
 const isAdminEmail = email => ADMIN_EMAILS.has(String(email || "").trim().toLowerCase());
 const configured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId &&
