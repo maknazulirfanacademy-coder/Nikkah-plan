@@ -21,10 +21,23 @@
 Deploy the complete contents of this folder to the existing website host, replacing the old files. Keep the `icons/` and `photos/` folders.
 
 ## Important password note
-This change removes the custom administrator-role setup. It does not bypass Firebase password verification. Each administrator must already exist as a user in Firebase Authentication → Users, with the exact email address shown above. The app cannot create an administrator account by changing source code. If Ibrahim’s email is absent from that Users list, add the user in Firebase Console first. If the account exists but its password is unknown, enter the email on the app login screen and tap “Reset administrator password”; Firebase sends a reset link to that inbox. The reset button only works for an existing Firebase Auth account.
+This change removes the custom administrator-role setup. It does not bypass Firebase password verification. Each administrator must still sign in with the password belonging to their existing Firebase Authentication account. If a password is unknown, use Firebase Authentication password reset; do not share passwords in chat.
 
-## Invitees
-Invitee accounts still require the `invitee` role claim. This simplified change is specifically for the two couple administrator accounts; it does not make invitee accounts administrators.
+## Invitee self-registration (no Cloud Functions)
+- Guests select **New guest? Create an account**, enter their name, email and password, and register directly with Firebase Email/Password Authentication.
+- The app creates a Firestore membership record with `status: pending` and sends Firebase's email-verification message.
+- The couple signs in and opens **Invitee approvals** in the administrator navigation to approve or reject requests.
+- A guest can access the public programme only after both email verification and administrator approval. Guests cannot change their own approval status.
+- Approved invitees can read only the public programme and their own membership record. They cannot read or edit the private planner.
+
+### Publish the updated Firestore rules
+1. Open Firebase Console → Firestore Database → Rules.
+2. Replace the rules with the complete contents of `firestore.rules` in this package.
+3. Tap **Publish**.
+4. In Authentication → Sign-in method, ensure **Email/Password** is enabled.
+5. In Authentication → Settings → Authorized domains, ensure `y-coder.github.io` is listed.
+
+No Cloud Function, custom role claim, service-account key or paid Functions deployment is required for this workflow. Firebase Authentication still handles account creation and email verification.
 
 ## Security
 Never put Firebase Admin SDK service-account credentials in this website folder or public repository. The Firebase Web App configuration is intended for client-side use; Firestore Rules enforce access to the private planner.
