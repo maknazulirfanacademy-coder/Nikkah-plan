@@ -1,121 +1,100 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, addDoc, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, onSnapshot, collection, addDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-const ADMIN_EMAILS = new Set(["quadrishittu40@gmail.com","ibrahimolamideraimo@gmail.com"]);
-const isAdminEmail = email => ADMIN_EMAILS.has(String(email || "").trim().toLowerCase());
-let registrationMode = false;
-const inviteeDoc = uid => doc(db,"adeola27","invitees","records",uid);
-let presenceTimer=null, presenceUnsub=null;
-const configured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const configured=firebaseConfig.apiKey!=="PASTE_FIREBASE_API_KEY"&&firebaseConfig.projectId!=="YOUR_PROJECT_ID";
+const ADMIN_ACCOUNTS=[
+ {email:"quadrishittu40@gmail.com",name:"Shittu Quadri Adeshina"},
+ {email:"ibrahimolamideraimo@gmail.com",name:"Ibrahim Olamide Raimo"}
+];
+const HEARTBEAT_MS=25000,STALE_AFTER_MS=75000;
+let heartbeatTimer=null,presenceUnsubscribers=[],auditUnsubscribe=null,activeAdmin=false;
 
-window.adeolaAuthError = error => {
-  const code=error?.code||"";
-  if(code.includes("email-already-in-use")) return "This email already has an account. Please sign in instead.";
-  if(code.includes("invalid-credential")||code.includes("wrong-password")||code.includes("user-not-found")) return "The email or password is incorrect.";
-  if(code.includes("weak-password")) return "Choose a password with at least 8 characters.";
-  if(code.includes("permission-denied")) return "Firebase rules denied this action. Publish the matching firestore.rules file.";
-  if(code.includes("unauthorized-domain")) return "This website domain is not authorised in Firebase Authentication.";
-  if(code.includes("too-many-requests")) return "Too many attempts. Please wait before trying again.";
-  return error?.message||"The request could not be completed.";
+window.adeolaAuthError=e=>{
+ const c=e?.code||"";
+ if(c.includes("invalid-credential")||c.includes("wrong-password")||c.includes("user-not-found"))return "Email/password is incorrect or this account is not authorised.";
+ if(c.includes("too-many-requests"))return "Too many attempts. Please wait and try again.";
+ if(c.includes("unauthorized-domain"))return "Add this website domain to Firebase Authentication → Authorized domains.";
+ return e?.message||"Unable to sign in. Contact an ADEOLA27 administrator.";
 };
-
+function esc(v=""){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function stopMonitoring(){
+ if(heartbeatTimer){clearInterval(heartbeatTimer);heartbeatTimer=null;}
+ presenceUnsubscribers.forEach(fn=>{try{fn();}catch{}});presenceUnsubscribers=[];
+ if(auditUnsubscribe){auditUnsubscribe();auditUnsubscribe=null;}
+ document.removeEventListener("visibilitychange",handleVisibility);
+ window.removeEventListener("pagehide",handlePageHide);
+ activeAdmin=false;
+}
+function showMonitorError(e){
+ const p=document.getElementById("adminMonitorPanel");
+ if(p)p.innerHTML=`<h3>Administrator activity</h3><p style="color:#a34b50">Monitoring error: ${esc(e?.message||"Check Firestore rules and network connection.")}</p><p class="monitor-meta">Authentication remains unchanged.</p>`;
+}
+async function writePresence(status){
+ const u=auth.currentUser;if(!u||!activeAdmin)return;
+ try{await setDoc(doc(db,"adeola27","adminPresence","users",u.uid),{uid:u.uid,email:(u.email||"").toLowerCase(),status,lastSeen:serverTimestamp(),updatedAt:serverTimestamp()},{merge:true});}
+ catch(e){console.error("ADEOLA27 presence update failed",e);showMonitorError(e);}
+}
+function formatTime(ts){
+ if(!ts)return "No activity recorded yet";
+ const d=typeof ts.toDate==="function"?ts.toDate():new Date(ts);
+ return new Intl.DateTimeFormat("en-NG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Lagos"}).format(d);
+}
+function renderPresence(account,p){
+ const root=document.getElementById("monitorPeople");if(!root)return;
+ const online=!!p&&p.status==="online"&&p.lastSeen&&Date.now()-(typeof p.lastSeen.toDate==="function"?p.lastSeen.toDate().getTime():new Date(p.lastSeen).getTime())<STALE_AFTER_MS;
+ const last=p?.lastSeen?formatTime(p.lastSeen):"No activity recorded yet";
+ const idx=ADMIN_ACCOUNTS.findIndex(a=>a.email===account.email);
+ const card=`<div class="monitor-person" data-admin-index="${idx}"><strong>${esc(account.name)}</strong><div><span class="monitor-dot ${online?"online":""}"></span>${online?"Online":"Offline"}</div><div class="monitor-meta">${esc(account.email)}<br>Last seen: ${esc(last)}</div></div>`;
+ const old=root.querySelector(`[data-admin-index="${idx}"]`);
+ if(old)old.outerHTML=card;else root.insertAdjacentHTML("beforeend",card);
+}
+function handleVisibility(){if(activeAdmin)writePresence(document.visibilityState==="visible"?"online":"offline");}
+function handlePageHide(){if(activeAdmin)writePresence("offline");}
+function startMonitoring(){
+ stopMonitoring();const u=auth.currentUser;if(!u)return;activeAdmin=true;
+ const panel=document.getElementById("adminMonitorPanel");
+ if(panel)panel.innerHTML=`<h3>Administrator activity</h3><div class="monitor-list" id="monitorPeople"></div><h3 style="margin-top:18px">Recent adjustments</h3><ul class="audit-list" id="monitorAudit"><li class="muted">Loading adjustment history…</li></ul>`;
+ writePresence("online");heartbeatTimer=setInterval(()=>{if(document.visibilityState==="visible")writePresence("online");},HEARTBEAT_MS);
+ document.addEventListener("visibilitychange",handleVisibility);window.addEventListener("pagehide",handlePageHide);
+ // Subscribe to the presence collection so both administrator records appear on both dashboards.
+ presenceUnsubscribers.push(onSnapshot(collection(db,"adeola27","adminPresence","users"),snap=>{
+  const byEmail=new Map(snap.docs.map(d=>[(d.data().email||"").toLowerCase(),d.data()]));
+  ADMIN_ACCOUNTS.forEach(a=>renderPresence(a,byEmail.get(a.email)||null));
+ },showMonitorError));
+ auditUnsubscribe=onSnapshot(query(collection(db,"adeola27","adjustmentLog","entries"),orderBy("createdAt","desc"),limit(8)),snap=>{
+  const list=document.getElementById("monitorAudit");if(!list)return;
+  if(snap.empty){list.innerHTML='<li class="muted">No adjustments have been recorded yet.</li>';return;}
+  list.innerHTML=snap.docs.map(d=>{const x=d.data();return `<li><strong>${esc(x.by||"Administrator")}</strong> — ${esc(x.action||"Planner updated")}<div class="monitor-meta">${esc(formatTime(x.createdAt))}</div></li>`;}).join("");
+ },showMonitorError);
+}
 window.adeolaFirebaseSignIn=async(email,password,expectedRole)=>{
-  if(!configured) throw new Error("Firebase is not configured.");
-  const normalized=String(email||"").trim().toLowerCase();
-  if(expectedRole==="admin"&&!isAdminEmail(normalized)) throw new Error("This is not an authorised ADEOLA27 administrator email.");
-  registrationMode = false;
-  await signInWithEmailAndPassword(auth,normalized,password);
+ if(!configured)throw new Error("Firebase is not configured. Add your Web App values to firebase-config.js.");
+ const cred=await signInWithEmailAndPassword(auth,email,password),token=await cred.user.getIdTokenResult(true);
+ if(token.claims.role!==expectedRole){await signOut(auth);throw new Error(expectedRole==="admin"?"This is not one of the two authorised administrator accounts.":"This account is not registered as an ADEOLA27 invitee.");}
 };
-
-window.adeolaRegisterInvitee=async({name,email,password})=>{
-  if(!configured) throw new Error("Firebase is not configured.");
-  const normalized=String(email||"").trim().toLowerCase();
-  const displayName=String(name||"").trim();
-  if(displayName.length<2||!normalized.includes("@")||String(password||"").length<8) throw new Error("Enter your full name, valid email and a password of at least 8 characters.");
-  if(isAdminEmail(normalized)) throw new Error("Administrator email addresses cannot register as invitees.");
-  registrationMode = true;
-  const credential=await createUserWithEmailAndPassword(auth,normalized,password);
-  try {
-    await updateProfile(credential.user,{displayName});
-    await setDoc(inviteeDoc(credential.user.uid),{uid:credential.user.uid,name:displayName,email:normalized,status:"pending",createdAt:serverTimestamp()});
-  } catch(error) { await signOut(auth); throw error; }
-  await signOut(auth);
-  return true;
+window.adeolaSignOut=async()=>{await writePresence("offline");stopMonitoring();await signOut(auth);};
+window.adeolaPersistPrivateData=async d=>{
+ const u=auth.currentUser;if(!u)throw new Error("Not signed in");
+ const t=await u.getIdTokenResult();if(t.claims.role!=="admin")throw new Error("Administrator permission required.");
+ await setDoc(doc(db,"adeola27","privatePlanner"),{...d,updatedAt:serverTimestamp(),updatedBy:u.uid},{merge:true});
+ await setDoc(doc(db,"adeola27","publicProgramme"),{events:(d.events||[]).map(({day,title,desc,time,venue})=>({day,title,desc,time,venue})),weddingDates:"27–29 August 2027",updatedAt:serverTimestamp()},{merge:true});
+ await addDoc(collection(db,"adeola27","adjustmentLog","entries"),{uid:u.uid,by:(u.email||"").toLowerCase(),action:"Wedding planner information saved",createdAt:serverTimestamp()});
 };
-
-window.adeolaLoadInvitees=async()=>{
-  const user=auth.currentUser;
-  if(!user||!isAdminEmail(user.email)) throw new Error("Administrator sign-in is required.");
-  const snap=await getDocs(collection(db,"adeola27","invitees","records"));
-  return snap.docs.map(d=>({id:d.id,...d.data()}));
-};
-
-window.adeolaReviewInvitee=async(uid,status)=>{
-  const user=auth.currentUser;
-  if(!user||!isAdminEmail(user.email)) throw new Error("Administrator sign-in is required.");
-  if(!["approved","rejected"].includes(status)) throw new Error("Invalid review status.");
-  await updateDoc(inviteeDoc(uid),{status,reviewedAt:serverTimestamp(),reviewedBy:user.email});
-};
-
-window.adeolaSignOut=()=>signOut(auth);
-window.adeolaSendPasswordReset=async email=>{
-  const normalized=String(email||"").trim().toLowerCase();
-  if(!isAdminEmail(normalized)) throw new Error("Enter one of the two authorised administrator email addresses first.");
-  await sendPasswordResetEmail(auth,normalized);
-};
-
-window.adeolaStartAdminMonitor=async()=>{
-  const user=auth.currentUser;
-  if(!user||!isAdminEmail(user.email)) return;
-  const presenceRef=doc(db,"adeola27","adminPresence","users",user.uid);
-  const markOnline=()=>setDoc(presenceRef,{uid:user.uid,email:user.email,name:user.displayName||user.email,status:"online",lastSeen:serverTimestamp()},{merge:true}).catch(console.error);
-  await markOnline();
-  if(presenceTimer) clearInterval(presenceTimer);
-  presenceTimer=setInterval(markOnline,60000);
-  window.addEventListener("pagehide",()=>{setDoc(presenceRef,{status:"offline",lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});});
-  if(presenceUnsub) presenceUnsub();
-  presenceUnsub=onSnapshot(collection(db,"adeola27","adminPresence","users"),snap=>{
-    const rows=snap.docs.map(d=>d.data());
-    const el=document.getElementById("adminPresenceList");
-    if(el) el.innerHTML=rows.map(x=>{const seen=x.lastSeen?.toDate?x.lastSeen.toDate().getTime():0;const online=x.status==='online'&&Date.now()-seen<120000;return `<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${x.name||x.email||"Administrator"}</span><span class="pill ${online?'done':'pending'}">${online?'Online':'Offline'}</span><small class="muted">${formatStamp(x.lastSeen)}</small></div>`;}).join("")||"No activity recorded yet.";
-  });
-  window.adeolaLoadAudit();
-};
-function formatStamp(v){const d=v?.toDate?v.toDate():v?new Date(v):null;return d&&!isNaN(d)?d.toLocaleString():"Not recorded";}
-window.adeolaLoadAudit=async()=>{
-  const user=auth.currentUser;if(!user||!isAdminEmail(user.email))return;
-  try{const snap=await getDocs(collection(db,"adeola27","adjustmentLog","entries"));const rows=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).slice(0,30);const el=document.getElementById("adjustmentLogList");if(el)el.innerHTML=rows.map(x=>`<div style="padding:9px 0;border-bottom:1px solid var(--line)"><b>${x.action||"Planner updated"}</b><div class="muted">${x.by||"Administrator"} · ${formatStamp(x.createdAt)}</div></div>`).join("")||"No adjustments recorded yet.";}catch(e){console.error("Audit log",e);}
-};
-window.adeolaPersistPrivateData=async data=>{
-  const user=auth.currentUser;
-  if(!user||!isAdminEmail(user.email)) throw new Error("One of the two ADEOLA27 administrator accounts is required.");
-  await setDoc(doc(db,"adeola27","privatePlanner"),{...data,updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true});
-  await addDoc(collection(db,"adeola27","adjustmentLog","entries"),{action:"Wedding planner information adjusted",by:user.email,uid:user.uid,createdAt:serverTimestamp()});
-  await setDoc(doc(db,"adeola27","publicProgramme"),{events:(data.events||[]).map(({day,title,desc,time,venue})=>({day,title,desc,time,venue})),weddingDates:"27–29 August 2027",updatedAt:serverTimestamp()},{merge:true});
-};
-
-onAuthStateChanged(auth,async user=>{
-  if(registrationMode) return;
-  if(!user){if(document.getElementById("app")) window.unlock?.();return;}
-  try{
-    if(isAdminEmail(user.email)){
-      const snapshot=await getDoc(doc(db,"adeola27","privatePlanner"));
-      if(snapshot.exists()) window.adeolaApplyCloudData(snapshot.data());
-      else {const local=JSON.parse(localStorage.getItem("adeola27-data-v1")||"{}");await window.adeolaPersistPrivateData(local);}
-      window.adeolaRenderAdmin();window.adeolaStartAdminMonitor();return;
-    }
-    // Any authenticated non-admin guest may enter the guest portal.
-    // A pending invitation request no longer blocks guest login.
-    const programme=await getDoc(doc(db,"adeola27","publicProgramme"));
-    window.renderInvitee?.(programme.exists()?programme.data().events:[]);
-  }catch(error){
-    console.error("ADEOLA27 Firebase access error:",error);
-    const message=document.getElementById("authMessage");if(message)message.textContent=window.adeolaAuthError(error);
-    await signOut(auth);
-  }
+onAuthStateChanged(auth,async u=>{
+ stopMonitoring();
+ if(!u){if(document.getElementById("app"))window.unlock?.();return;}
+ try{
+  const token=await u.getIdTokenResult(true),role=token.claims.role;
+  if(role==="admin"){
+   const s=await getDoc(doc(db,"adeola27","privatePlanner"));
+   if(s.exists())window.adeolaApplyCloudData(s.data());
+   else if(window.adeolaPersistPrivateData)await window.adeolaPersistPrivateData(JSON.parse(localStorage.getItem("adeola27-data-v1")||"{}"));
+   window.adeolaRenderAdmin();startMonitoring();
+  }else if(role==="invitee"){
+   const s=await getDoc(doc(db,"adeola27","publicProgramme"));window.renderInvitee?.(s.exists()?s.data().events:[]);
+  }else{await signOut(auth);const m=document.getElementById("authMessage");if(m)m.textContent="No ADEOLA27 access role is assigned to this account.";}
+ }catch(e){console.error(e);const m=document.getElementById("authMessage");if(m)m.textContent="Signed in, but the planner could not load: "+(e?.message||"Check your Firebase permissions.");}
 });
