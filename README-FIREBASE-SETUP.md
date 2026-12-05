@@ -1,27 +1,30 @@
-# ADEOLA27 Firebase setup
+# ADEOLA27 Firebase setup — simplified administrator access
 
-Firebase Web App configuration has been inserted for project **`adeola27-2e6e1`**.
+## Already configured in this package
+- Firebase Web App configuration is in `firebase-config.js`.
+- `firebase-auth.js` signs in using Firebase Email/Password Authentication.
+- The two administrator email addresses are explicitly allowlisted in the app and Firestore rules:
+  - quadrishittu40@gmail.com
+  - ibrahimaliolasunkanmi@gmail.com
+- Administrator access no longer depends on custom admin claims or the `set-admin-claims.js` script.
+- Private planner data is readable/writable only by those two authenticated email accounts.
+- Invitees retain separate access to the public programme using an `invitee` role claim.
 
-## Firebase Console checklist
-1. Open the Firebase project whose project ID is `adeola27-2e6e1`.
-2. Authentication → Sign-in method → enable **Email/Password**.
-3. Authentication → Settings → Authorized domains: add the HTTPS domain where ADEOLA27 will be hosted.
-4. Firestore Database → create the database in **Production mode**.
-5. Create the two administrator users in Authentication:
-   - `quadrishittu40@gmail.com` — Shittu Quadri Adeshina
-   - `ibrahimaliolasunkanmi@gmail.com` — Ibrahim Olamide Raimo
-6. Deploy the Firestore rules and Cloud Functions from this project using the Firebase CLI.
-7. Assign admin custom claims from a trusted environment using `functions/set-admin-claims.js`. Set `GOOGLE_APPLICATION_CREDENTIALS` to a service-account JSON path kept outside the website/repository, and set `ADEOLA27_ADMIN_EMAILS` to exactly the two addresses above, comma-separated. Never upload or share the service-account JSON.
-8. Deploy the website over HTTPS and test both administrator and invitee flows.
+## Required one-time Firebase Console step
+1. Open Firebase Console for project `adeola27-2e6e1`.
+2. Open Firestore Database → Rules.
+3. Replace the rules with the complete contents of `firestore.rules` from this package.
+4. Tap Publish.
+5. In Authentication → Settings → Authorized domains, make sure `y-coder.github.io` is listed. Add it if missing.
 
-## Roles and data access
-- Only the trusted Admin SDK script assigns `role: admin`.
-- The callable `createInvitee` function requires an authenticated admin and assigns `role: invitee` to new invitee accounts.
-- Admins can read/write `adeola27/privatePlanner`.
-- Admins and invitees can read `adeola27/publicProgramme`; only admins can write it.
-- Invitees cannot read the private planner. Firestore rules enforce this restriction independently of the UI.
+## Publish the website
+Deploy the complete contents of this folder to the existing website host, replacing the old files. Keep the `icons/` and `photos/` folders.
 
-## Important
-The supplied Web App config connects the client SDK to project `adeola27-2e6e1`; it does **not** prove that Authentication, Firestore, custom claims, Cloud Functions, or Hosting have been enabled/deployed. Complete the checklist and test the rules before sharing access.
+## Important password note
+This change removes the custom administrator-role setup. It does not bypass Firebase password verification. Each administrator must still sign in with the password belonging to their existing Firebase Authentication account. If a password is unknown, use Firebase Authentication password reset; do not share passwords in chat.
 
-Do not send passwords or service-account private keys in chat. The Web API key in `firebase-config.js` is a client configuration value, not an Admin SDK credential.
+## Invitees
+Invitee accounts still require the `invitee` role claim. This simplified change is specifically for the two couple administrator accounts; it does not make invitee accounts administrators.
+
+## Security
+Never put Firebase Admin SDK service-account credentials in this website folder or public repository. The Firebase Web App configuration is intended for client-side use; Firestore Rules enforce access to the private planner.

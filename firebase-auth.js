@@ -2,40 +2,95 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/fireba
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
-const configured = firebaseConfig.apiKey !== "PASTE_FIREBASE_API_KEY" && firebaseConfig.projectId !== "YOUR_PROJECT_ID";
-window.adeolaAuthError = e => {
- const c=e?.code||"";
- if(c.includes("invalid-credential")||c.includes("wrong-password")||c.includes("user-not-found")) return "Email/password is incorrect or this account is not authorised.";
- if(c.includes("too-many-requests")) return "Too many attempts. Please wait and try again.";
- if(c.includes("unauthorized-domain")) return "Add this website domain to Firebase Authentication → Authorized domains.";
- return e?.message || "Unable to sign in. Contact an ADEOLA27 administrator.";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const ADMIN_EMAILS = new Set([
+  "quadrishittu40@gmail.com",
+  "ibrahimaliolasunkanmi@gmail.com"
+]);
+const isAdminEmail = email => ADMIN_EMAILS.has(String(email || "").trim().toLowerCase());
+const configured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId &&
+  firebaseConfig.apiKey !== "PASTE_FIREBASE_API_KEY" && firebaseConfig.projectId !== "YOUR_PROJECT_ID");
+
+window.adeolaAuthError = error => {
+  const code = error?.code || "";
+  if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found"))
+    return "The email or password is incorrect. Check your details or reset the password.";
+  if (code.includes("too-many-requests")) return "Too many attempts. Wait a while before trying again.";
+  if (code.includes("unauthorized-domain")) return "This website domain is not authorised in Firebase Authentication.";
+  if (code.includes("permission-denied")) return "Firebase access rules have not yet been published. Contact the app administrator.";
+  return error?.message || "Unable to sign in. Please try again.";
 };
-window.adeolaFirebaseSignIn = async (email,password,expectedRole) => {
- if(!configured) throw new Error("Firebase is not configured. Add your Web App values to firebase-config.js.");
- const cred=await signInWithEmailAndPassword(auth,email,password), token=await cred.user.getIdTokenResult(true);
- if(token.claims.role!==expectedRole){await signOut(auth);throw new Error(expectedRole==="admin"?"This is not one of the two authorised administrator accounts.":"This account is not registered as an ADEOLA27 invitee.");}
+
+window.adeolaFirebaseSignIn = async (email, password, expectedRole) => {
+  if (!configured) throw new Error("Firebase is not configured in firebase-config.js.");
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  if (expectedRole === "admin" && !isAdminEmail(normalizedEmail))
+    throw new Error("This email is not one of the two ADEOLA27 administrator accounts.");
+
+  const credential = await signInWithEmailAndPassword(auth, normalizedEmail, password);
+  if (expectedRole === "admin") return;
+
+  // Invitees continue to use the invitee role assigned to their Firebase account.
+  const token = await credential.user.getIdTokenResult(true);
+  if (token.claims.role !== "invitee") {
+    await signOut(auth);
+    throw new Error("This account is not registered as an ADEOLA27 invitee.");
+  }
 };
-window.adeolaSignOut=()=>signOut(auth);
-window.adeolaPersistPrivateData=async d=>{
- const u=auth.currentUser;if(!u)throw new Error("Not signed in");
- const t=await u.getIdTokenResult();if(t.claims.role!=="admin")throw new Error("Administrator permission required.");
- await setDoc(doc(db,"adeola27","privatePlanner"),{...d,updatedAt:serverTimestamp(),updatedBy:u.uid},{merge:true});
- await setDoc(doc(db,"adeola27","publicProgramme"),{events:(d.events||[]).map(({day,title,desc,time,venue})=>({day,title,desc,time,venue})),weddingDates:"27–29 August 2027",updatedAt:serverTimestamp()},{merge:true});
+
+window.adeolaSignOut = () => signOut(auth);
+
+window.adeolaPersistPrivateData = async data => {
+  const user = auth.currentUser;
+  if (!user || !isAdminEmail(user.email)) throw new Error("One of the two ADEOLA27 administrator accounts is required.");
+
+  await setDoc(doc(db, "adeola27", "privatePlanner"), {
+    ...data,
+    updatedAt: serverTimestamp(),
+    updatedBy: user.uid
+  }, { merge: true });
+
+  await setDoc(doc(db, "adeola27", "publicProgramme"), {
+    events: (data.events || []).map(({ day, title, desc, time, venue }) => ({ day, title, desc, time, venue })),
+    weddingDates: "27–29 August 2027",
+    updatedAt: serverTimestamp()
+  }, { merge: true });
 };
-onAuthStateChanged(auth,async u=>{
- if(!u){if(document.getElementById("app"))window.unlock?.();return;}
- try{
-  const token=await u.getIdTokenResult(true),role=token.claims.role;
-  if(role==="admin"){
-   const s=await getDoc(doc(db,"adeola27","privatePlanner"));
-   if(s.exists())window.adeolaApplyCloudData(s.data());
-   else if(window.adeolaPersistPrivateData)await window.adeolaPersistPrivateData(JSON.parse(localStorage.getItem("adeola27-data-v1")||"{}"));
-   window.adeolaRenderAdmin();
-  }else if(role==="invitee"){
-   const s=await getDoc(doc(db,"adeola27","publicProgramme"));
-   const events=s.exists()?s.data().events:[];
-   window.renderInvitee?.(events);
-  }else{await signOut(auth);const m=document.getElementById("authMessage");if(m)m.textContent="No ADEOLA27 access role is assigned to this account.";}
- }catch(e){console.error(e);await signOut(auth);}
+
+onAuthStateChanged(auth, async user => {
+  if (!user) {
+    if (document.getElementById("app")) window.unlock?.();
+    return;
+  }
+  try {
+    if (isAdminEmail(user.email)) {
+      const snapshot = await getDoc(doc(db, "adeola27", "privatePlanner"));
+      if (snapshot.exists()) window.adeolaApplyCloudData(snapshot.data());
+      else if (window.adeolaPersistPrivateData) {
+        const localData = JSON.parse(localStorage.getItem("adeola27-data-v1") || "{}");
+        await window.adeolaPersistPrivateData(localData);
+      }
+      window.adeolaRenderAdmin();
+      return;
+    }
+
+    const token = await user.getIdTokenResult(true);
+    if (token.claims.role === "invitee") {
+      const snapshot = await getDoc(doc(db, "adeola27", "publicProgramme"));
+      window.renderInvitee?.(snapshot.exists() ? snapshot.data().events : []);
+      return;
+    }
+
+    await signOut(auth);
+    const message = document.getElementById("authMessage");
+    if (message) message.textContent = "This account is not authorised for ADEOLA27.";
+  } catch (error) {
+    console.error("ADEOLA27 Firebase access error:", error);
+    const message = document.getElementById("authMessage");
+    if (message) message.textContent = window.adeolaAuthError(error);
+    await signOut(auth);
+  }
 });
