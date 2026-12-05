@@ -1,24 +1,27 @@
 # ADEOLA27 Firebase setup
 
-This package contains the Firebase sign-in interface, role-aware invitee view, Firestore rules, and a trusted Cloud Function for creating invitee accounts.
+Firebase Web App configuration has been inserted for project **`adeola27-2e6e1`**.
 
-## Required Firebase setup
-1. Create a dedicated Firebase project for ADEOLA27.
-2. Enable Authentication → Sign-in method → Email/Password.
-3. Create a Firestore database.
-4. Register a Firebase Web App and paste its config into `firebase-config.js`.
-5. Add your HTTPS deployment domain to Authentication → Settings → Authorized domains.
-6. Create two Auth users for Shittu Quadri Adeshina and Ibrahim Olamide Raimo.
-7. From a trusted computer with Firebase Admin SDK installed, set `GOOGLE_APPLICATION_CREDENTIALS` to a service-account JSON file and `ADEOLA27_ADMIN_EMAILS` to the two exact emails separated by a comma. Run `node set-admin-claims.js` from `functions/`. Keep the service-account file private and outside the website/repository.
-8. Deploy Firestore rules and Cloud Functions using Firebase CLI: `firebase deploy --only firestore:rules,functions`.
-9. Deploy the website over HTTPS.
+## Firebase Console checklist
+1. Open the Firebase project whose project ID is `adeola27-2e6e1`.
+2. Authentication → Sign-in method → enable **Email/Password**.
+3. Authentication → Settings → Authorized domains: add the HTTPS domain where ADEOLA27 will be hosted.
+4. Firestore Database → create the database in **Production mode**.
+5. Create the two administrator users in Authentication:
+   - `quadrishittu40@gmail.com` — Shittu Quadri Adeshina
+   - `ibrahimaliolasunkanmi@gmail.com` — Ibrahim Olamide Raimo
+6. Deploy the Firestore rules and Cloud Functions from this project using the Firebase CLI.
+7. Assign admin custom claims from a trusted environment using `functions/set-admin-claims.js`. Set `GOOGLE_APPLICATION_CREDENTIALS` to a service-account JSON path kept outside the website/repository, and set `ADEOLA27_ADMIN_EMAILS` to exactly the two addresses above, comma-separated. Never upload or share the service-account JSON.
+8. Deploy the website over HTTPS and test both administrator and invitee flows.
 
-## Permissions
-- `role: admin` custom claims are assigned only by the trusted Admin SDK script to the two named administrators.
-- `role: invitee` claims are assigned by the `createInvitee` callable function, which requires an authenticated admin and a password of at least 12 characters.
+## Roles and data access
+- Only the trusted Admin SDK script assigns `role: admin`.
+- The callable `createInvitee` function requires an authenticated admin and assigns `role: invitee` to new invitee accounts.
 - Admins can read/write `adeola27/privatePlanner`.
-- Invitees can read only `adeola27/publicProgramme`; they cannot access private planner records.
-- The public programme is published separately from the private planner.
+- Admins and invitees can read `adeola27/publicProgramme`; only admins can write it.
+- Invitees cannot read the private planner. Firestore rules enforce this restriction independently of the UI.
 
 ## Important
-Firebase project configuration and the two administrators' email addresses were not supplied, so the package is a configured integration template, not a live-connected deployment. Finish the steps above before treating access as active. Test both roles and Firestore rules before distributing invitee credentials.
+The supplied Web App config connects the client SDK to project `adeola27-2e6e1`; it does **not** prove that Authentication, Firestore, custom claims, Cloud Functions, or Hosting have been enabled/deployed. Complete the checklist and test the rules before sharing access.
+
+Do not send passwords or service-account private keys in chat. The Web API key in `firebase-config.js` is a client configuration value, not an Admin SDK credential.
