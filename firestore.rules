@@ -21,7 +21,7 @@ service cloud.firestore {
       allow read, write: if admin();
     }
     match /adeola27/publicProgramme {
-      allow read: if admin() || approvedInvitee();
+      allow read: if admin() || signedIn();
       allow write: if admin();
     }
     match /adeola27/invitees/records/{uid} {

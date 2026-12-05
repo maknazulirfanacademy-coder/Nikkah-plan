@@ -85,14 +85,8 @@ onAuthStateChanged(auth,async user=>{
       else {const local=JSON.parse(localStorage.getItem("adeola27-data-v1")||"{}");await window.adeolaPersistPrivateData(local);}
       window.adeolaRenderAdmin();return;
     }
-    const membership=await getDoc(inviteeDoc(user.uid));
-    if(!membership.exists()||membership.data().status!=="approved"){
-      const status=membership.exists()?membership.data().status:"not registered";
-      await signOut(auth);
-      const message=document.getElementById("authMessage");
-      if(message) message.textContent=status==="pending"?"Your request is awaiting administrator approval.":status==="rejected"?"Your invitee request was not approved. Contact the couple.":"No invitee registration was found for this account.";
-      return;
-    }
+    // Any authenticated non-admin guest may enter the guest portal.
+    // A pending invitation request no longer blocks guest login.
     const programme=await getDoc(doc(db,"adeola27","publicProgramme"));
     window.renderInvitee?.(programme.exists()?programme.data().events:[]);
   }catch(error){
