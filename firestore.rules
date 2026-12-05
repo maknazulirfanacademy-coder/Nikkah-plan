@@ -11,11 +11,6 @@ service cloud.firestore {
         ];
     }
     function ownInvitee(uid) { return signedIn() && request.auth.uid == uid; }
-    function approvedInvitee() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/adeola27/invitees/records/$(request.auth.uid))
-        && get(/databases/$(database)/documents/adeola27/invitees/records/$(request.auth.uid)).data.status == 'approved';
-    }
 
     match /adeola27/privatePlanner {
       allow read, write: if admin();
@@ -37,6 +32,24 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])
         && request.resource.data.status in ['approved','rejected'];
       allow delete: if admin();
+    }
+    // Admin presence: each administrator may update only their own presence record.
+    match /adeola27/adminPresence/users/{uid} {
+      allow read: if admin();
+      allow create, update: if admin() && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.status in ['online','offline'];
+      allow delete: if admin() && request.auth.uid == uid;
+    }
+    // Append-only adjustment history, visible to both administrators.
+    match /adeola27/adjustmentLog/entries/{entryId} {
+      allow read: if admin();
+      allow create: if admin()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.by == request.auth.token.email
+        && request.resource.data.action is string
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
     }
     match /{document=**} { allow read, write: if false; }
   }
