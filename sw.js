@@ -1,4 +1,4 @@
-const CACHE_NAME = 'adeola27-bottom-controls-v4';
+const CACHE_NAME = 'adeola27-admin-monitor-v5';
 
 const APP_FILES = [
   './',
