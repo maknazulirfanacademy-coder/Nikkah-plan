@@ -1,9 +1,9 @@
-
-const CACHE_NAME = 'adeola27-firebase-auth-v3';
+const CACHE_NAME = 'adeola27-bottom-controls-v4';
 
 const APP_FILES = [
   './',
   './index.html',
+  './styles.css',
   './firebase-auth.js',
   './firebase-config.js',
   './manifest.webmanifest',
@@ -57,7 +57,6 @@ self.addEventListener('fetch', event => {
               cache.put(event.request, copy)
             );
           }
-
           return response;
         })
         .catch(() => caches.match('./index.html'));

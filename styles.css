@@ -19,23 +19,38 @@
 .audit-list li:last-child{border-bottom:0}
 @media(max-width:600px){.monitor-list{grid-template-columns:1fr}}
 
-/* Bottom controls */
+/* Fixed app-bottom controls for administrator screens */
 .bottom-actions {
+  position: fixed;
+  left: 250px;
+  right: 0;
+  bottom: 0;
+  z-index: 15;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin-top: 24px;
-  padding: 18px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  box-shadow: var(--shadow);
+  margin: 0;
+  padding: 12px 30px calc(12px + env(safe-area-inset-bottom));
+  background: rgba(255, 253, 248, .97);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -8px 24px rgba(48, 25, 31, .10);
+  backdrop-filter: blur(12px);
 }
 .bottom-actions button { min-width: 115px; }
-@media (max-width: 600px) {
-  .bottom-actions { justify-content: stretch; }
-  .bottom-actions button { flex: 1; }
+.content { padding-bottom: 115px; }
+@media (max-width: 900px) {
+  .bottom-actions { left: 210px; }
 }
-
+@media (max-width: 650px) {
+  .bottom-actions {
+    left: 0;
+    right: 0;
+    justify-content: stretch;
+    gap: 10px;
+    padding: 10px 13px calc(10px + env(safe-area-inset-bottom));
+  }
+  .bottom-actions button { flex: 1; min-width: 0; }
+  .content { padding-bottom: 125px; }
+}
